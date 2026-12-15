@@ -62,7 +62,8 @@ export const LINKS = { none: { perKB: 0 }, cellular: { perKB: 0.0001 }, leo: { p
 // One-way delay of the backhaul to the main nodes, in ms (illustrative). 'none' never delivers.
 export const LATENCY = { cellular: 900, leo: 2500, iot: 5000, fibre: 300 }
 export const PHONE_HOP_MS = 700 // Wi-Fi / LoRa from a phone to its nearest node
-export const BLOCK_MS = 2000 // QBFT block period (slide 24)
+export const BLOCK_MS = 10000 // QBFT block period: slower than the 2 s of slide 24 so each block carries more records
+export const BATCH_MS = 7000 // a node waits this long to gather records into one relay transaction
 // The network: 13 nodes besides the phones (slide 19). fixedLink = the only backhaul that site has.
 export const NODE_DEFS = [
   { id: 'village', tier: 4 }, { id: 'village2', tier: 4 }, { id: 'village3', tier: 4, fixedLink: 'iot' },
@@ -397,7 +398,7 @@ export const useChain = defineStore('chain', () => {
     const txs = submit(pending, null)
     if (!txs.length) return { ok: false, why: 'no-node' }
     const ids = new Set(txs.map((t) => t.id))
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 450; i++) {
       await sleep(100)
       if (![...ids].some((id) => s.value.mempool.some((t) => t.id === id))) return { ok: true, block: s.value.blocks.at(-1) }
     }
@@ -556,7 +557,7 @@ export const useChain = defineStore('chain', () => {
     r.now = now
     r.packets = r.packets.filter((p) => now < p.t0 + p.dur + 400)
     const el = now - r.roundStart
-    r.phase = !quorumOk.value ? 'idle' : el < 500 ? 'propose' : el < 1000 ? 'prepare' : el < 1500 ? 'commit' : 'seal'
+    r.phase = !quorumOk.value ? 'idle' : el < BLOCK_MS * 0.25 ? 'propose' : el < BLOCK_MS * 0.5 ? 'prepare' : el < BLOCK_MS * 0.75 ? 'commit' : 'seal'
     if (el >= BLOCK_MS) { r.round++; r.roundStart = now; produceBlock() }
     if (r.auto) {
       const aged = (t0, ms) => now - t0 >= ms
@@ -564,7 +565,10 @@ export const useChain = defineStore('chain', () => {
         const ready = byStatus('PHONE').filter((e) => aged(e.t0, 700))
         if (ready.length) syncEvents(ready)
       }
-      const due = byStatus('HUB').filter((e) => aged(e.hubAt ?? 0, 800))
+      // Each node gathers records for a short window, then sends them as one relay transaction (bigger batches, fewer fees).
+      const hubs = byStatus('HUB')
+      const ripe = new Set(hubs.filter((e) => aged(e.hubAt ?? 0, BATCH_MS)).map((e) => e.node))
+      const due = hubs.filter((e) => ripe.has(e.node))
       if (due.length) submit(due, null)
     }
     for (const [lotId, tr] of Object.entries(r.trips)) tripTick(lotId, tr, now)

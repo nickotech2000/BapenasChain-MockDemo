@@ -18,6 +18,7 @@ import Story from './views/Story.vue'
 import Value from './views/Value.vue'
 import Recommend from './views/Recommend.vue'
 import Feed from './views/Feed.vue'
+import Insights from './views/Insights.vue'
 import './style.css'
 
 // Three apps, as in the proposal: field app (phones), node console (village/partner/main nodes),
@@ -40,6 +41,7 @@ const router = createRouter({
         { path: '/privacy', component: Privacy },
         { path: '/recommend', component: Recommend },
         { path: '/feed', component: Feed },
+        { path: '/insights', component: Insights },
         { path: '/hub', component: Hub },
         { path: '/ledger', component: Ledger },
         { path: '/data/:lot?', component: Data },

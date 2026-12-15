@@ -13,6 +13,7 @@ const c = useChain()
       <nav class="vnav">
         <router-link to="/story">{{ t('nav.story') }}</router-link>
         <router-link to="/value">{{ t('nav.value') }}</router-link>
+        <router-link to="/insights">{{ t('nav.insights') }}</router-link>
         <router-link to="/overview">{{ t('nav.overview') }}</router-link>
         <router-link to="/live">{{ t('nav.live') }}<i class="dotlive"></i></router-link>
         <router-link to="/feed">{{ t('nav.feed') }}</router-link>
