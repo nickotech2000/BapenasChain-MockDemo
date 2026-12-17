@@ -14,13 +14,14 @@ const xy = (id) => [((GEO[id][1] - LNG[0]) / (LNG[1] - LNG[0])) * W, H - ((GEO[i
 const HUB = [W - 70, 50]
 const RELAY = { village: 'partnerA', village2: 'partnerA', village3: 'partnerC', transport: 'partnerB', lab: 'partnerA', lab2: 'partnerB' }
 const now = computed(() => c.rt.now)
-const dots = computed(() => NODE_DEFS.map((d) => {
+const MAPPED = NODE_DEFS.filter((d) => GEO[d.id]) // Riau's village node is on the supply map, not on this Sulawesi schematic
+const dots = computed(() => MAPPED.map((d) => {
   const [x, y] = xy(d.id)
   const state = c.rt.bad[d.id] ? 'bad' : c.s.nodeDown[d.id] ? 'down' : 'up'
   const hot = c.rt.feed.some((f) => f.node === d.id && now.value - f.ts < 1500)
   return { id: d.id, x, y, state, hot, tier: d.tier, n: c.rt.feedN[d.id] ?? 0 }
 }))
-const lines = computed(() => NODE_DEFS.map((d) => {
+const lines = computed(() => MAPPED.map((d) => {
   const [x, y] = xy(d.id)
   const r = RELAY[d.id]
   const [x2, y2] = r ? xy(r) : HUB

@@ -14,7 +14,7 @@ const tableId = ref('lots')
 const blockSel = ref(null)
 const rowSel = ref(null)
 
-const REGIONS = ['village', 'village2', 'village3']
+const REGIONS = ['village', 'village2', 'village3', 'village4']
 const regionOf = (actor) => nodeOfActor(actor)
 const mk = (n) => '#' + n
 
@@ -30,7 +30,7 @@ const lots = computed(() => c.lotIds.filter((id) => !c.lots[id][0].attack).map((
     id, coop: first.from, farmer: first.to, region: regionOf(first.to), kg: hv?.kg ?? 0, owner, stage: ACTORS[owner]?.role ?? '',
     plotBlock: first.block, area: first.data.area_ha, events: evs.length,
     issues: evs.filter((e) => e.type === 'ISSUE').length, high: evs.filter((e) => e.type === 'ISSUE' && e.data.severity === 'high').length,
-    status: dataBad || evs.some((e) => e.status === 'REJECTED') ? 'ALERT' : anchored ? 'VERIFIED' : 'PENDING', delivered: owner === 'PORT-01'
+    status: dataBad || evs.some((e) => e.status === 'REJECTED') ? 'ALERT' : anchored ? 'VERIFIED' : 'PENDING', delivered: ACTORS[owner]?.role === 'Port'
   }
 }))
 const forged = computed(() => c.s.events.filter((e) => e.attack).length)

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { hash, canonical, keyFromSeed, sign, verify } from '../lib/crypto'
 import { buildTree, proofFor, verifyProof } from '../lib/merkle'
+import { ROUTES, ROUTE_OF_CARRIER, along } from '../lib/geo'
 
 // Parties registered in the ParticipantRegistry (slide 10). Roles drive contract rules.
 export const ACTORS = {
@@ -30,15 +31,30 @@ export const ACTORS = {
   'CARR-22': { role: 'Carrier', lat: 1.46, lng: 125.0 }, 'GW-22': { role: 'Vehicle', lat: 1.46, lng: 125.0 },
   'CARR-33': { role: 'Carrier', lat: 1.46, lng: 125.0 }, 'GW-33': { role: 'Vehicle', lat: 1.46, lng: 125.0 },
   // Extension officers who inspect the palms
-  'INSP-04': { role: 'Inspector', lat: 1.3, lng: 124.85 }, 'INSP-09': { role: 'Inspector', lat: 1.08, lng: 124.63 }, 'INSP-12': { role: 'Inspector', lat: 3.95, lng: 126.78 }
+  'INSP-04': { role: 'Inspector', lat: 1.3, lng: 124.85 }, 'INSP-09': { role: 'Inspector', lat: 1.08, lng: 124.63 }, 'INSP-12': { role: 'Inspector', lat: 3.95, lng: 126.78 },
+  // Riau (Indragiri Hilir): a second region with its own village node, mill, lab, warehouse, river barge and port. Coordinates are illustrative.
+  'COOP-21': { role: 'Coop', lat: -0.43, lng: 103.0, region: 'riau' },
+  'FARMER-81': { role: 'Farmer', lat: -0.43, lng: 103.0, region: 'riau' }, 'FARMER-84': { role: 'Farmer', lat: -0.44, lng: 102.98, region: 'riau' }, 'FARMER-87': { role: 'Farmer', lat: -0.42, lng: 103.02, region: 'riau' },
+  'COLL-41': { role: 'Collector', lat: -0.38, lng: 103.08, region: 'riau' },
+  'MILL-07': { role: 'Processor', lat: -0.33, lng: 103.15, region: 'riau' },
+  'LAB-05': { role: 'Lab', lat: -0.33, lng: 103.15, region: 'riau' },
+  'WH-12': { role: 'Warehouse', lat: -0.32, lng: 103.16, region: 'riau' },
+  'CARR-41': { role: 'Carrier', lat: -0.32, lng: 103.16, region: 'riau' }, 'GW-41': { role: 'Vehicle', lat: -0.32, lng: 103.16, region: 'riau' },
+  'PORT-04': { role: 'Port', lat: -0.17, lng: 103.43, region: 'riau' },
+  'BUYER-12': { role: 'Buyer', lat: -0.17, lng: 103.43, region: 'riau' },
+  'INSP-15': { role: 'Inspector', lat: -0.41, lng: 103.02, region: 'riau' }
 }
-export const FARMER_OF = { 'COOP-05': 'FARMER-77', 'COOP-11': 'FARMER-31', 'COOP-08': 'FARMER-52' }
-const HOME = { 'COOP-05': 'village', 'FARMER-77': 'village', 'COLL-14': 'village', 'COOP-11': 'village2', 'FARMER-31': 'village2', 'COLL-22': 'village2', 'COOP-08': 'village3', 'FARMER-52': 'village3', 'COLL-37': 'village3' }
+export const regionOfActor = (id) => ACTORS[id]?.region || 'sulut'
+// Each mill has its own lab; each warehouse its own carriers; each carrier a vehicle gateway.
+export const MILL_LAB = { 'MILL-03': 'LAB-02', 'MILL-07': 'LAB-05' }
+export const CARRIERS_OF = { 'WH-09': ['CARR-21', 'CARR-22', 'CARR-33'], 'WH-12': ['CARR-41'] }
+export const FARMER_OF = { 'COOP-05': 'FARMER-77', 'COOP-11': 'FARMER-31', 'COOP-08': 'FARMER-52', 'COOP-21': 'FARMER-81' }
+const HOME = { 'COOP-05': 'village', 'FARMER-77': 'village', 'COLL-14': 'village', 'COOP-11': 'village2', 'FARMER-31': 'village2', 'COLL-22': 'village2', 'COOP-08': 'village3', 'FARMER-52': 'village3', 'COLL-37': 'village3', 'COOP-21': 'village4', 'COLL-41': 'village4', 'MILL-07': 'partnerA', 'LAB-05': 'lab', 'WH-12': 'partnerC', 'CARR-41': 'transport', 'GW-41': 'transport', 'PORT-04': 'partnerB', 'BUYER-12': 'partnerB' }
 const ROLE_NODE = { Inspector: 'village', Coop: 'village', Farmer: 'village', Collector: 'village', Processor: 'partnerA', Lab: 'lab', Warehouse: 'partnerC', Carrier: 'transport', Vehicle: 'transport', Port: 'partnerB', Buyer: 'partnerB' }
-const FARMERS = [['FARMER-77', 'COOP-05'], ['FARMER-12', 'COOP-05'], ['FARMER-18', 'COOP-05'], ['FARMER-31', 'COOP-11'], ['FARMER-35', 'COOP-11'], ['FARMER-41', 'COOP-11'], ['FARMER-52', 'COOP-08'], ['FARMER-60', 'COOP-08'], ['FARMER-66', 'COOP-08']]
-const COLLECTOR_OF = { 'COOP-05': 'COLL-14', 'COOP-11': 'COLL-22', 'COOP-08': 'COLL-37' }
-const INSPECTOR_OF = { 'COOP-05': 'INSP-04', 'COOP-11': 'INSP-09', 'COOP-08': 'INSP-12' }
-const GW_OF = { 'CARR-21': 'GW-21', 'CARR-22': 'GW-22', 'CARR-33': 'GW-33' }
+const FARMERS = [['FARMER-77', 'COOP-05'], ['FARMER-12', 'COOP-05'], ['FARMER-18', 'COOP-05'], ['FARMER-31', 'COOP-11'], ['FARMER-35', 'COOP-11'], ['FARMER-41', 'COOP-11'], ['FARMER-52', 'COOP-08'], ['FARMER-60', 'COOP-08'], ['FARMER-66', 'COOP-08'], ['FARMER-81', 'COOP-21'], ['FARMER-84', 'COOP-21'], ['FARMER-87', 'COOP-21']]
+const COLLECTOR_OF = { 'COOP-05': 'COLL-14', 'COOP-11': 'COLL-22', 'COOP-08': 'COLL-37', 'COOP-21': 'COLL-41' }
+const INSPECTOR_OF = { 'COOP-05': 'INSP-04', 'COOP-11': 'INSP-09', 'COOP-08': 'INSP-12', 'COOP-21': 'INSP-15' }
+const GW_OF = { 'CARR-21': 'GW-21', 'CARR-22': 'GW-22', 'CARR-33': 'GW-33', 'CARR-41': 'GW-41' }
 for (const [f, coop] of FARMERS) HOME[f] = HOME[coop]
 for (const [coop, i] of Object.entries(INSPECTOR_OF)) HOME[i] = HOME[coop]
 // The node each party's device reaches first ("nearest node first").
@@ -58,6 +74,11 @@ export const NEXT_STEP = {
 for (const [f, coop] of FARMERS) NEXT_STEP[f] = { to: COLLECTOR_OF[coop], step: 'Collect' }
 NEXT_STEP['CARR-22'] = { to: 'PORT-01', step: 'Export' }
 NEXT_STEP['CARR-33'] = { to: 'PORT-01', step: 'Export' }
+// Riau chain: farmer -> collector -> mill -> warehouse -> river barge -> Kuala Enok port
+NEXT_STEP['COLL-41'] = { to: 'MILL-07', step: 'Process' }
+NEXT_STEP['MILL-07'] = { to: 'WH-12', step: 'Store' }
+NEXT_STEP['WH-12'] = { to: 'CARR-41', step: 'Ship' }
+NEXT_STEP['CARR-41'] = { to: 'PORT-04', step: 'Export' }
 export const LINKS = { none: { perKB: 0 }, cellular: { perKB: 0.0001 }, leo: { perKB: 0.002 }, iot: { perKB: 0.02 }, fibre: { perKB: 0 } }
 // One-way delay of the backhaul to the main nodes, in ms (illustrative). 'none' never delivers.
 export const LATENCY = { cellular: 900, leo: 2500, iot: 5000, fibre: 300 }
@@ -66,7 +87,7 @@ export const BLOCK_MS = 10000 // QBFT block period: slower than the 2 s of slide
 export const BATCH_MS = 7000 // a node waits this long to gather records into one relay transaction
 // The network: 13 nodes besides the phones (slide 19). fixedLink = the only backhaul that site has.
 export const NODE_DEFS = [
-  { id: 'village', tier: 4 }, { id: 'village2', tier: 4 }, { id: 'village3', tier: 4, fixedLink: 'iot' },
+  { id: 'village', tier: 4 }, { id: 'village2', tier: 4 }, { id: 'village3', tier: 4, fixedLink: 'iot' }, { id: 'village4', tier: 4 },
   { id: 'transport', tier: 5 },
   { id: 'lab', tier: 3 }, { id: 'lab2', tier: 3, observer: true },
   { id: 'partnerA', tier: 2 }, { id: 'partnerB', tier: 2 }, { id: 'partnerC', tier: 2 }
@@ -75,7 +96,7 @@ export const NODES = {
   ...Object.fromEntries(NODE_DEFS.map((d) => [d.id, { tier: d.tier }])),
   phone: { tier: 6 }, relay: { tier: 2 }, main: { tier: 1 }, receipt: { tier: 4 }
 }
-const RELAY_OF = { village: 'partnerA', village2: 'partnerA', village3: 'partnerC', transport: 'partnerB', lab: 'partnerA' }
+const RELAY_OF = { village: 'partnerA', village2: 'partnerA', village3: 'partnerC', village4: 'partnerB', transport: 'partnerB', lab: 'partnerA' }
 export const CANDIDATES = ['Customs authority', 'Quarantine authority', 'Industry body']
 const START_VALIDATORS = [
   { name: 'Cartenz Technology', founder: true },
@@ -139,7 +160,7 @@ const fresh = () => {
 }
 
 // Trip route between the warehouse and the port. Coverage gaps make the vehicle queue its readings.
-const TRIP_STEPS = 30
+export const TRIP_STEPS = 30
 const COVERAGE = (i) => !(i >= 10 && i < 19)
 
 export const useChain = defineStore('chain', () => {
@@ -198,32 +219,34 @@ export const useChain = defineStore('chain', () => {
   }
   const make = (type, lotId, from, to, step, data, signTo) => finalize(draft(type, lotId, from, to, step, data), signTo)
 
-  function registerPlot(coop = 'COOP-05', farmer = FARMER_OF[coop]) {
+  function registerPlot(coop = 'COOP-05', farmer = FARMER_OF[coop], gps = null, extra = null) {
     s.value.counter++
+    const g = gps ? { lat: +gps.lat.toFixed(4), lng: +gps.lng.toFixed(4) } : { lat: ACTORS[coop].lat, lng: ACTORS[coop].lng }
+    const pt = (dy, dx) => `${+(g.lat + dy).toFixed(4)},${+(g.lng + dx).toFixed(4)}`
     const lotId = `MPC-${String(s.value.counter).padStart(4, '0')}-CP-26`
     make('PLOT', lotId, coop, farmer, 'Plot', {
-      plotId: 'PLOT-' + String(s.value.counter).padStart(3, '0'), area_ha: 1.4, group: coop,
-      boundary: 'gnss:1.2001,124.7999;1.2004,124.8003;1.1999,124.8004', practices: 'shade-grown, no clearing since 2020'
+      plotId: 'PLOT-' + String(s.value.counter).padStart(3, '0'), area_ha: extra?.area_ha ?? 1.4, group: coop,
+      boundary: extra?.boundary ?? `gnss:${pt(0.0001, -0.0001)};${pt(0.0004, 0.0003)};${pt(-0.0001, 0.0004)}`, practices: 'shade-grown, no clearing since 2020'
     }, false)
     say('log.plot', { lot: lotId, coop })
     return lotId
   }
 
-  function harvest(lotId, kg = 1850) {
+  function harvest(lotId, kg = 1850, photoHash = null) {
     const farmer = lots.value[lotId][0].to
     make('HARVEST', lotId, farmer, farmer, 'Harvest', {
       kg, harvestDate: new Date().toISOString().slice(0, 10), product: 'Copra',
-      farmerNik: 'enc:' + hash('NIK-' + farmer).slice(0, 24), photoHash: hash('photo-' + lotId).slice(0, 16)
+      farmerNik: 'enc:' + hash('NIK-' + farmer).slice(0, 24), photoHash: photoHash || hash('photo-' + lotId).slice(0, 16)
     }, false)
     say('log.harvest', { lot: lotId, kg, farmer })
   }
 
-  function stepData(step, kg, lotId) {
+  function stepData(step, kg, lotId, to = '') {
     switch (step) {
       case 'Collect': return { kg, grade: 'A', paymentIDR: kg * 6500, scale: 'BLE-SCALE-3' }
       case 'Process': return { kg, batch: 'B-' + lotId.slice(4, 8), yieldPct: 62, line: 'dryer-2' }
-      case 'Store': return { kg, intake: 'WH-09/bay-4', seal: 'SEAL-' + hash(lotId).slice(0, 6), conditions: 'dry, 26C' }
-      case 'Ship': return { kg, route: 'Manado-Bitung', seal: 'SEAL-' + hash(lotId).slice(0, 6), gateway: 'GW-21' }
+      case 'Store': return { kg, intake: to + '/bay-4', seal: 'SEAL-' + hash(lotId).slice(0, 6), conditions: 'dry, 26C' }
+      case 'Ship': return { kg, route: ROUTES[ROUTE_OF_CARRIER[to]]?.name || 'road', seal: 'SEAL-' + hash(lotId).slice(0, 6), gateway: GW_OF[to] || 'GW-21' }
       default: return { kg, container: 'MSKU' + hash(lotId).slice(0, 7).toUpperCase(), seal: 'SEAL-' + hash(lotId).slice(0, 6), customsRef: 'PEB-' + hash(lotId).slice(8, 14) }
     }
   }
@@ -231,10 +254,10 @@ export const useChain = defineStore('chain', () => {
   // Step 1 of a handover: the current holder builds and signs the record, then shows it (QR / BLE) to the receiver.
   function offerHandover(lotId, carrier = null) {
     const from = ownerOf(lotId)
-    const next = carrier && from === 'WH-09' ? { to: carrier, step: 'Ship' } : NEXT_STEP[from]
+    const next = carrier && ACTORS[from]?.role === 'Warehouse' ? { to: carrier, step: 'Ship' } : NEXT_STEP[from]
     if (!next || s.value.offers.some((o) => o.lotId === lotId)) return null
     const kg = [...(lots.value[lotId] || [])].reverse().find((x) => x.kg)?.kg ?? 0
-    const data = stepData(next.step, kg, lotId)
+    const data = stepData(next.step, kg, lotId, next.to)
     if (next.step === 'Ship') data.gateway = GW_OF[next.to] ?? 'GW-21'
     const o = draft('HANDOVER', lotId, from, next.to, next.step, data)
     s.value.offers.push(o)
@@ -258,16 +281,16 @@ export const useChain = defineStore('chain', () => {
   }
 
   // Tree inspection by an extension officer: recorded on the lot before harvest, custody does not move.
-  function inspect(lotId, by) {
+  function inspect(lotId, by, obs = null) {
     const farmer = ownerOf(lotId)
     if (ACTORS[farmer]?.role !== 'Farmer') return null
     const coop = lots.value[lotId][0].from
     const who = by ?? INSPECTOR_OF[coop]
-    const palms = rnd(18, 60)
+    const palms = obs?.palmsSampled ?? rnd(18, 60)
     const e = make('INSPECT', lotId, who, farmer, 'Inspect', {
-      palmsSampled: palms, nutsPerPalm: rnd(28, 72), leafHealth: pick(['good', 'good', 'good', 'fair', 'yellowing']),
-      pest: pick(['none', 'none', 'none', 'rhinoceros beetle', 'leaf miner']), diseaseScorePct: rnd(0, 14), canopyOk: Math.random() > 0.15,
-      photoHash: hash('tree-' + lotId + palms + Math.random()).slice(0, 16)
+      palmsSampled: palms, nutsPerPalm: rnd(28, 72), leafHealth: obs?.leafHealth ?? pick(['good', 'good', 'good', 'fair', 'yellowing']),
+      pest: obs?.pest ?? pick(['none', 'none', 'none', 'rhinoceros beetle', 'leaf miner']), diseaseScorePct: obs?.diseaseScorePct ?? rnd(0, 14), canopyOk: Math.random() > 0.15,
+      photoHash: obs?.photoHash ?? hash('tree-' + lotId + palms + Math.random()).slice(0, 16)
     }, false)
     rt.value.apStats.inspections++
     say('log.inspect', { lot: lotId, by: who, n: palms })
@@ -282,13 +305,14 @@ export const useChain = defineStore('chain', () => {
     Carrier: [['tempExcursion', 'GW', 'high'], ['routeDeviation', 'GW', 'med'], ['lateDelivery', null, 'low']],
     Port: [['sealBroken', null, 'high'], ['lateDelivery', null, 'low']]
   }
-  function reportIssue(lotId) {
+  // `forced` = { code, sev, who } lets a device app raise a specific issue (a gateway rule, a driver's incident report).
+  function reportIssue(lotId, forced = null) {
     const holder = ownerOf(lotId)
     const opts = ISSUES[ACTORS[holder]?.role]
-    if (!opts) return null
-    const [code, who, sev] = pick(opts)
+    if (!opts && !forced) return null
+    const [code, who, sev] = forced ? [forced.code, forced.who ?? null, forced.sev] : pick(opts)
     const coop = lots.value[lotId][0].from
-    const from = who === 'INSP' ? INSPECTOR_OF[coop] : who === 'GW' ? GW_OF[holder] ?? holder : who ?? holder
+    const from = who === 'INSP' ? INSPECTOR_OF[coop] : who === 'GW' ? GW_OF[holder] ?? holder : who === 'LAB-02' ? MILL_LAB[holder] ?? who : who ?? holder
     const e = make('ISSUE', lotId, from, holder, 'Issue', { code, severity: sev, detail: issueDetail(code), resolved: false, openedBy: from }, false)
     rt.value.apStats.issues++
     say('log.issue', { lot: lotId, code, sev }, sev === 'high' ? 'bad' : 'warn')
@@ -303,10 +327,14 @@ export const useChain = defineStore('chain', () => {
   })[code]
 
   // Tier 3: the lab signs an attestation about the processed lot. Custody does not move.
-  function attest(lotId) {
-    if (ownerOf(lotId) !== 'MILL-03' || attestOf(lotId)) return null
-    const e = make('ATTEST', lotId, 'LAB-02', 'MILL-03', 'Attest', {
-      moisture: 4.8, aflatoxinPpb: 2, result: 'pass', reportPdfHash: hash('report-' + lotId).slice(0, 16)
+  function attest(lotId, tests = null) {
+    const mill = ownerOf(lotId)
+    const lab = MILL_LAB[mill]
+    if (!lab || attestOf(lotId)) return null
+    // `tests` lets a lab node app enter its own readings; the autopilot uses the usual passing values.
+    const e = make('ATTEST', lotId, lab, mill, 'Attest', {
+      moisture: tests?.moisture ?? 4.8, aflatoxinPpb: tests?.aflatoxinPpb ?? 2, result: tests?.result ?? 'pass', reportPdfHash: hash('report-' + lotId).slice(0, 16),
+      ...(tests?.sample ? { sample: tests.sample } : {})
     }, false)
     say('log.attest', { lot: lotId })
     return e
@@ -514,9 +542,20 @@ export const useChain = defineStore('chain', () => {
   function startTrip(lotId) {
     const carrier = ownerOf(lotId)
     if (rt.value.trips[lotId] || !GW_OF[carrier] || !s.value.owners[lotId]) return false
-    rt.value.trips[lotId] = { carrier, i: 0, readings: [], pending: [], anchored: 0, last: Date.now(), done: false, batches: 0 }
+    rt.value.trips[lotId] = { carrier, i: 0, readings: [], pending: [], anchored: 0, last: Date.now(), done: false, batches: 0, relay: false, alerts: [] }
     say('log.tripstart', { lot: lotId })
     return true
+  }
+  // Simulated cooling failure on the vehicle: readings run hot until it is switched off.
+  function setHeat(lotId, on) {
+    const tr = rt.value.trips[lotId]
+    if (tr) tr.heat = on
+  }
+  function setRelay(lotId, on) {
+    const tr = rt.value.trips[lotId]
+    if (!tr || tr.relay === on) return
+    tr.relay = on
+    say(on ? 'log.relayOn' : 'log.relayOff', { lot: lotId }, on ? 'ok' : 'warn')
   }
   function tripTick(lotId, tr, now) {
     if (now - tr.last < 1000) return
@@ -524,13 +563,19 @@ export const useChain = defineStore('chain', () => {
     if (tr.i < TRIP_STEPS && !tr.done) {
       tr.i++
       const f = tr.i / TRIP_STEPS
-      const a = ACTORS['WH-09'], b = ACTORS['PORT-01']
-      const r = { i: tr.i, lat: +(a.lat + (b.lat - a.lat) * f).toFixed(5), lng: +(a.lng + (b.lng - a.lng) * f).toFixed(5), tempC: +(28.5 + Math.sin(tr.i / 3) * 1.4).toFixed(1), cov: COVERAGE(tr.i) }
+      const pos = along(ROUTES[ROUTE_OF_CARRIER[tr.carrier]], f)
+      const cov = COVERAGE(tr.i)
+      const r = {
+        i: tr.i, lat: pos.lat, lng: pos.lng, tempC: +(28.5 + Math.sin(tr.i / 3) * 1.4 + (tr.heat ? 8 : 0)).toFixed(1), cov,
+        // the driver's phone can carry the data through a cellular gap (Bluetooth from the gateway, then the phone's own connection)
+        via: cov ? 'cellular' : tr.relay ? 'phone' : 'none',
+        humidity: Math.round(62 + Math.sin(tr.i / 4) * 8), battery: Math.max(8, Math.round(96 - tr.i * 0.45)), shockG: +(0.05 + Math.abs(Math.sin(tr.i * 1.7)) * 0.25).toFixed(2)
+      }
       r.sig = sign(hash(canonical({ lotId, i: r.i, lat: r.lat, lng: r.lng, tempC: r.tempC })), KEYS[GW_OF[tr.carrier]].priv).slice(0, 16)
       tr.readings.push(r)
       tr.pending.push(r)
     }
-    const covered = COVERAGE(tr.i)
+    const covered = COVERAGE(tr.i) || tr.relay
     const finished = tr.i >= TRIP_STEPS
     if (tr.pending.length && covered && (tr.pending.length >= 5 || finished)) {
       const rs = tr.pending.splice(0)
@@ -584,7 +629,7 @@ export const useChain = defineStore('chain', () => {
   // ---- Autopilot: the whole supply chain runs by itself, as if the network works well ----
   const AUTO_MS = 1200
   const settled = (id) => (lots.value[id] || []).every((e) => e.status === 'ANCHORED')
-  const finished = (id) => ownerOf(id) === 'PORT-01' && settled(id)
+  const finished = (id) => ACTORS[ownerOf(id)]?.role === 'Port' && settled(id)
   const broken = (id) => (lots.value[id] || []).some((e) => e.status === 'REJECTED')
   function spawnLot() {
     const [farmer, coop] = pick(FARMERS)
@@ -598,7 +643,7 @@ export const useChain = defineStore('chain', () => {
     const owner = ownerOf(id)
     const role = ACTORS[owner]?.role
     if (role === 'Processor') { if (!attestOf(id)) attest(id); else handover(id) }
-    else if (role === 'Warehouse') { const o = offerHandover(id, pick(Object.keys(GW_OF))); if (o) acceptOffer(o.id) }
+    else if (role === 'Warehouse') { const o = offerHandover(id, pick(CARRIERS_OF[owner])); if (o) acceptOffer(o.id) }
     else if (role === 'Carrier') {
       const tr = rt.value.trips[id]
       if (!tr) startTrip(id)
@@ -846,10 +891,17 @@ export const useChain = defineStore('chain', () => {
   }
   // Paladin (Pente privacy group): private B2B terms. The members endorse the private state transition with their own
   // keys; the base ledger (Besu) records only the group id and a commitment to the new state. Terms stay on the members' nodes.
+  // The mill, lab and buyer that belong to a lot's region (the private-state functions below used fixed Sulawesi parties).
+  function partiesOf(lotId) {
+    const evs = lots.value[lotId] || []
+    const mill = evs.find((e) => e.step === 'Process')?.to ?? (regionOfActor(evs[0]?.to) === 'riau' ? 'MILL-07' : 'MILL-03')
+    return { mill, lab: MILL_LAB[mill], buyer: regionOfActor(mill) === 'riau' ? 'BUYER-12' : 'BUYER-08', port: regionOfActor(mill) === 'riau' ? 'Kuala Enok' : 'Bitung' }
+  }
   function shareTerms(lotId) {
     if (s.value.priv.some((p) => p.lotId === lotId)) return
-    const members = ['MILL-03', 'BUYER-08']
-    const terms = { seller: 'MILL-03', buyer: 'BUYER-08', priceUSDperTon: 1180, incoterm: 'FOB Bitung' }
+    const P = partiesOf(lotId)
+    const members = [P.mill, P.buyer]
+    const terms = { seller: P.mill, buyer: P.buyer, priceUSDperTon: 1180, incoterm: 'FOB ' + P.port }
     const salt = hash('salt-' + lotId + s.value.priv.length).slice(0, 16)
     const groupId = hash('pente:' + members.join('|')).slice(0, 16)
     const commitment = hash(canonical(terms) + salt)
@@ -863,7 +915,8 @@ export const useChain = defineStore('chain', () => {
   function mintNoto(lotId) {
     if (!attestOf(lotId) || s.value.noto.some((n) => n.lotId === lotId)) return null
     const salt = hash('noto-salt-' + lotId).slice(0, 16)
-    const holder = 'MILL-03', notary = 'LAB-02'
+    const P = partiesOf(lotId)
+    const holder = P.mill, notary = P.lab
     const commit = hash(canonical({ lotId, holder, salt }))
     const sigs = [holder, notary].map((by) => ({ by, sig: sign(commit, KEYS[by].priv) }))
     s.value.noto.push({ lotId, notary, holder, salt, commit, history: [{ from: null, to: holder, commit, sigs }] })
@@ -871,7 +924,7 @@ export const useChain = defineStore('chain', () => {
     say('log.noto', { lot: lotId })
     return commit
   }
-  function transferNoto(lotId, to = 'BUYER-08') {
+  function transferNoto(lotId, to = partiesOf(lotId).buyer) {
     const t = s.value.noto.find((n) => n.lotId === lotId)
     if (!t || t.holder === to) return null
     const salt = hash('noto-salt-' + lotId + to).slice(0, 16)
@@ -896,7 +949,7 @@ export const useChain = defineStore('chain', () => {
     const commit = hash(canonical({ to: farmer, amount, salt }))
     const nullifier = hash('nullifier:' + lotId + salt).slice(0, 24)
     const proof = hash('proof:' + commit + nullifier).slice(0, 24)
-    s.value.zeto.push({ lotId, from: 'MILL-03', to: farmer, amount, salt, commit, nullifier, proof, sig: sign(commit, KEYS['MILL-03'].priv) })
+    s.value.zeto.push({ lotId, from: partiesOf(lotId).mill, to: farmer, amount, salt, commit, nullifier, proof, sig: sign(commit, KEYS[partiesOf(lotId).mill].priv) })
     s.value.markers.push({ domain: 'Zeto', lotId, marker: commit, nullifier, proof, members: 2 })
     say('log.zeto', { lot: lotId, farmer })
     return commit
@@ -955,6 +1008,6 @@ export const useChain = defineStore('chain', () => {
   return {
     s, rt, lots, lotIds, summary, quorum, quorumOk, nVal, liveCount, height, ownerOf, lastEvent, attestOf,
     registerPlot, harvest, handover, inspect, reportIssue, toggleNode, runMultiVillage, mintNoto, transferNoto, payFarmer, isUp, effectiveLink, relayOf, offerHandover, acceptOffer, declineOffer, attest, syncHub, syncEvents, sendBatch, setLink,
-    toggleValidator, admitValidator, tamper, tamperBlock, shareTerms, startTrip, start, stop, resume, restart, tamperNode, tamperValidator, reset, verifyLot, blockValid, say
+    toggleValidator, admitValidator, partiesOf, setRelay, setHeat, tamper, tamperBlock, shareTerms, startTrip, start, stop, resume, restart, tamperNode, tamperValidator, reset, verifyLot, blockValid, say
   }
 })

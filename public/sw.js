@@ -1,5 +1,5 @@
 // Minimal offline cache: the app shell works with no network once it has been opened.
-const CACHE = 'mpc-demo-v1'
+const CACHE = 'mpc-demo-v4'
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/icon.svg'])).then(() => self.skipWaiting()))
 })

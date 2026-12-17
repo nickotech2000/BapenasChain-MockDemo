@@ -1,5 +1,8 @@
 import { ref } from 'vue'
 import { extraId, extraEn } from './i18n-extra'
+import { uiId, uiEn } from './i18n-ui'
+import { v2Id, v2En } from './i18n-v2'
+import { v3Id, v3En, v3Roles } from './i18n-v3'
 
 const KEY = 'mpc-demo-lang'
 let initial = 'id'
@@ -417,8 +420,8 @@ const D = {
   }
 }
 
-Object.assign(D.id, extraId)
-Object.assign(D.en, extraEn)
+Object.assign(D.id, extraId, uiId, v2Id, v3Id, v3Roles.id)
+Object.assign(D.en, extraEn, uiEn, v2En, v3En, v3Roles.en)
 
 export function t(key, p = {}) {
   const s = D[lang.value][key] ?? D.en[key] ?? key

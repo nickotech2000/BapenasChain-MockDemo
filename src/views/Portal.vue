@@ -2,6 +2,8 @@
 import { ref, onMounted } from 'vue'
 import { t } from '../lib/i18n'
 import { useChain } from '../stores/chain'
+import { tourOn, tourStep } from '../lib/ui'
+import { user } from '../lib/auth'
 import Toolbar from '../components/Toolbar.vue'
 const c = useChain()
 
@@ -28,15 +30,18 @@ async function install() {
       <h1>{{ t('dash.title') }}</h1>
       <p>{{ t('portal.lead') }}</p>
       <div class="row">
-        <router-link to="/story"><button class="primary big">▶ {{ t('nav.story') }}</button></router-link>
+        <button class="primary big" @click="tourStep = 0; tourOn = true">▶ {{ t('tour.start') }}</button>
+        <router-link to="/story"><button class="big">{{ t('nav.story') }}</button></router-link>
         <router-link to="/value"><button class="big">{{ t('nav.value') }}</button></router-link>
         <router-link to="/journey"><button class="dark" style="border-color:#fff">{{ t('portal.guided') }}</button></router-link>
+        <router-link to="/scan"><button class="dark" style="border-color:#fff">📷 {{ t('nav.scan') }}</button></router-link>
+        <router-link v-if="!user" to="/login"><button class="dark" style="border-color:#fff">{{ t('nav.login') }}</button></router-link>
         <button v-if="installEvt" class="dark" style="border-color:#fff" @click="install">⬇ {{ t('portal.install') }}</button>
       </div>
     </section>
 
     <section class="apps">
-      <router-link to="/app" class="appcard">
+      <router-link to="/phone" class="appcard">
         <div class="ic">📱</div>
         <h2>{{ t('portal.field.t') }}</h2>
         <p>{{ t('portal.field.d') }}</p>

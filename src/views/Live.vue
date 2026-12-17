@@ -12,13 +12,13 @@ const tVal = ref(1)
 
 // Schematic topology (not to scale). Packets travel along straight lines between these points.
 const P = {
-  village: [190, 70], village2: [190, 170], village3: [190, 270], transport: [190, 390],
+  village: [190, 70], village2: [190, 170], village3: [190, 270], village4: [190, 470], transport: [190, 390],
   partnerA: [440, 70], partnerB: [440, 170], partnerC: [440, 270], lab: [440, 360], lab2: [440, 440],
   main: [815, 250]
 }
 for (const id of NODE_DEFS.map((d) => d.id)) P['ph:' + id] = [P[id][0] - 128, P[id][1]]
 const vpos = (i) => [740 + (i % 2) * 150, 150 + Math.floor(i / 2) * 82]
-const edges = [['village', 'partnerA'], ['village2', 'partnerA'], ['village3', 'partnerC'], ['transport', 'partnerB'], ['lab', 'partnerA'], ['partnerA', 'main'], ['partnerB', 'main'], ['partnerC', 'main'], ['lab2', 'main']]
+const edges = [['village', 'partnerA'], ['village2', 'partnerA'], ['village3', 'partnerC'], ['transport', 'partnerB'], ['village4', 'partnerB'], ['lab', 'partnerA'], ['partnerA', 'main'], ['partnerB', 'main'], ['partnerC', 'main'], ['lab2', 'main']]
 const now = computed(() => c.rt.now)
 const live = computed(() => c.rt.packets.filter((p) => P[p.from] && P[p.to] && now.value >= p.t0 && now.value < p.t0 + p.dur + 250).map((p) => {
   const f = Math.min(1, (now.value - p.t0) / p.dur)

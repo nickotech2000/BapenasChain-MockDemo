@@ -6,17 +6,23 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "audit": "yarn audit"
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.2",
+    "leaflet": "^1.9.4",
+    "mingo": "^7.2.8",
     "pinia": "^4.1.0",
     "qrcode": "^1.5.4",
+    "sql.js": "^1.17.0",
     "vue": "^3.5.47",
     "vue-router": "^5.7.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "vite": "^8.4.2"
   }
